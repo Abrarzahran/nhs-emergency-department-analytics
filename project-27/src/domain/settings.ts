@@ -48,10 +48,10 @@ export interface FinancePrefs { emergencyMonths: number; includeBusinessAccounts
 export const DEFAULT_FINANCE: FinancePrefs = { emergencyMonths: 6, includeBusinessAccounts: false };
 
 export interface AlertPrefs {
-  deadlines: boolean; followUps: boolean; invoices: boolean; obligations: boolean; review: boolean; overdueTasks: boolean; backup: boolean; appointments: boolean;
+  deadlines: boolean; followUps: boolean; invoices: boolean; obligations: boolean; review: boolean; overdueTasks: boolean; backup: boolean; appointments: boolean; banking: boolean;
   leadDays: number; backupEveryDays: number;
 }
-export const DEFAULT_ALERTS: AlertPrefs = { deadlines: true, followUps: true, invoices: true, obligations: true, review: true, overdueTasks: true, backup: true, appointments: true, leadDays: 7, backupEveryDays: 14 };
+export const DEFAULT_ALERTS: AlertPrefs = { deadlines: true, followUps: true, invoices: true, obligations: true, review: true, overdueTasks: true, backup: true, appointments: true, banking: true, leadDays: 7, backupEveryDays: 14 };
 
 export interface WellbeingPrefs { prayer: boolean; sleep: boolean; workouts: boolean }
 export const DEFAULT_WELLBEING: WellbeingPrefs = { prayer: false, sleep: true, workouts: true };
@@ -82,6 +82,8 @@ export const SETTING_DEFAULTS = {
   timeTargets: DEFAULT_TIME_TARGETS,
   business: DEFAULT_BUSINESS,
   backup: { lastBackupAt: null } as BackupMeta,
+  /** Secret. Never exported in backups. Encrypted at rest with the rest of the database. */
+  banking: { apiKey: '', baseUrl: '' } as { apiKey: string; baseUrl: string },
   comparisonFactors: null as null | { id: string; label: string; weight: number }[],
 };
 export type SettingsMap = typeof SETTING_DEFAULTS;

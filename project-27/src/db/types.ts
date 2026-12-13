@@ -12,14 +12,31 @@ export type Ownership = 'mine' | 'held' | 'business';
 export interface Account extends Base {
   name: string; institution: string; kind: AccountKind; ownership: Ownership;
   openingBalance: Pence; openingDate: string; isEmergencyFund?: boolean; archived?: boolean; notes?: string;
+  /** 'ledger' (default): balance = opening balance + transactions. 'reported': the balance is a figure reported by the bank, with no ledger (Starling Spaces). */
+  balanceMode?: 'ledger' | 'reported';
+  reportedBalance?: Pence; reportedAt?: string;
+  /** Set for accounts created by a bank connection. */
+  connectionId?: string; externalAccountId?: string;
+  /** Bank-reported balance minus the ledger balance at the last sync. Non-zero means a transaction is missing, duplicated or pending. */
+  syncDriftPence?: number | null;
 }
 export interface Category extends Base { name: string; kind: 'expense' | 'income'; essential?: boolean; color?: string; archived?: boolean }
 export type TxnKind = 'income' | 'expense' | 'transfer' | 'drawing';
+/** Finer meaning of a transaction. Never changes a figure by itself: kind and ownership still decide what counts as spend or income. */
+export type Classification = 'personal_income' | 'exterma_income' | 'business_expense' | 'personal_expense' | 'student_finance' | 'tuition' | 'family_contribution' | 'held_for_others' | 'owed_to_me' | 'internal_transfer';
 export interface Split { categoryId: string | null; amount: Pence }
 export interface Txn extends Base {
   accountId: string; date: string; amount: Pence; description: string; kind: TxnKind;
   categoryId?: string | null; incomeSource?: string; transferGroupId?: string; splits?: Split[];
-  source: 'manual' | 'import'; importId?: string; importHash?: string; notes?: string; reconciledAt?: string | null;
+  source: 'manual' | 'import' | 'bank'; importId?: string; importHash?: string; notes?: string; reconciledAt?: string | null;
+  /** Bank connection fields. externalId is the provider's own id and is the idempotency key for sync. */
+  externalId?: string; merchant?: string; pending?: boolean; bankCategory?: string;
+  classification?: Classification;
+  /** Held back from confident figures until a person confirms it. See the automation review inbox. */
+  needsReview?: boolean; reviewReason?: string;
+  /** True once a person set kind, category or classification. Automation never overwrites these. */
+  userConfirmed?: boolean;
+  matchedPaymentId?: string;
 }
 export type Frequency = 'weekly' | 'fortnightly' | 'monthly' | 'quarterly' | 'yearly';
 export interface Recurring extends Base {
@@ -40,7 +57,32 @@ export interface Reconciliation extends Base { accountId: string; date: string; 
 export interface ImportRecord extends Base {
   filename: string; accountId: string; preset: string; rows: number; added: number; duplicates: number; skipped: number; dateFrom?: string; dateTo?: string;
 }
-export interface CategoryRule extends Base { pattern: string; categoryId: string }
+export interface CategoryRule extends Base {
+  pattern: string; categoryId: string;
+  /** 'learned' rules come from a manual correction. They can be switched off or deleted. */
+  origin?: 'manual' | 'learned'; hits?: number; kind?: TxnKind; classification?: Classification; disabled?: boolean;
+}
+
+// ───────────── Bank connections ─────────────
+export type ConnectionStatus = 'connected' | 'error' | 'needs_reauth' | 'disconnected';
+export interface Connection extends Base {
+  provider: 'starling'; label: string;
+  /** Which server-side token this connection uses. Tokens are never in the browser. */
+  profile: 'personal' | 'business';
+  ownership: 'mine' | 'business';
+  status: ConnectionStatus; lastAttemptAt?: string | null; lastSuccessAt?: string | null;
+  lastError?: { code: string; message: string; at: string } | null;
+  /** Null when the provider has no consent expiry (Starling personal access tokens do not expire). */
+  consentExpiresAt?: string | null;
+  historyDays: number; autoSync: boolean;
+  /** Bank account id to existing local account id. Lets a connection adopt an account you already track by CSV instead of creating a duplicate. */
+  accountLinks?: Record<string, string>;
+}
+export interface SyncLog extends Base {
+  connectionId: string; startedAt: string; finishedAt: string; ok: boolean; trigger: 'manual' | 'auto';
+  accounts: number; added: number; updated: number; linked: number; flagged: number; pending: number;
+  code?: string; message?: string; attempts: number;
+}
 
 // ───────────── EXTERMA ─────────────
 export interface Customer extends Base {

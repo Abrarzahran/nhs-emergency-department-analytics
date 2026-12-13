@@ -26,3 +26,10 @@ Personal operating system. Local-first, installable PWA. Phase 1 is complete in 
 - Transfers and drawings never count as spend or business revenue. Snapshot windows exclude ledger records inside them.
 - Skills: AI summaries never count as evidence. Weekly score: paused weeks are not scored, no streaks.
 - Schema changes need a Dexie version bump with an upgrade path, plus backup `schemaVersion` handling.
+
+## Security and banking (added)
+- The database is encrypted at rest (`src/db/encryption.ts`). Tests set a synthetic key in `tests/setup.ts`. Never read or write `db` before the vault is unlocked. Use `nav()` in e2e instead of `page.goto` after setup, because a reload locks the app.
+- No `console.*` (eslint enforces it). Never log financial data.
+- Bank tokens exist only in the backend environment. The `banking` setting (sync key) is excluded from backups (`SECRET_SETTINGS`).
+- Automation only suggests. Anything uncertain goes to the review inbox. Never overwrite a transaction with `userConfirmed`.
+- Do not claim Starling works live, or that Santander is connected, until a real run has happened.

@@ -8,6 +8,7 @@ import { ChipSelect, DateInput, Field, Input, MoneyInput, Select, Textarea, Togg
 import { today, uid, nowIso } from '@/lib/dates';
 import { fmtMoney, type Pence } from '@/lib/money';
 import { splitsValid } from '@/domain/finance';
+import { learnRule } from '@/domain/rules';
 import { useFinanceData } from './data';
 
 // ───────────── Transaction ─────────────
@@ -56,8 +57,11 @@ export function TxnSheet({ open, onClose, editing, defaultKind = 'expense' }: { 
     if (Object.keys(e).length) return;
     const base = { accountId: d.accountId, date: d.date, description: d.description.trim() || 'Transfer', kind: d.kind, notes: d.notes.trim() || undefined, categoryId: d.kind === 'transfer' ? null : d.categoryId || null, incomeSource: d.kind === 'income' ? d.incomeSource.trim() || undefined : undefined, splits };
     if (editing) {
-      await patch('txns', editing.id, { ...base, amount: d.kind === 'transfer' ? editing.amount : sign * amt, splits: base.splits ?? null });
-      toast({ title: 'Transaction updated' });
+      // A manual correction is authoritative: automation will not overwrite it, and it can teach a rule.
+      const reclassified = (editing.categoryId ?? null) !== (base.categoryId ?? null) || editing.kind !== d.kind;
+      await patch('txns', editing.id, { ...base, amount: d.kind === 'transfer' ? editing.amount : sign * amt, splits: base.splits ?? null, ...(reclassified || editing.needsReview ? { userConfirmed: true, needsReview: false, reviewReason: null } : {}) });
+      const rule = reclassified && base.categoryId ? learnRule({ description: editing.description, merchant: editing.merchant }, { categoryId: base.categoryId }, await db.categoryRules.toArray()) : null;
+      toast(rule ? { title: 'Transaction updated', action: { label: `Always file “${rule.pattern}” here`, onClick: async () => { await create('categoryRules', rule); toast({ title: 'Rule added. Turn it off any time in Settings, Categories.' }); } } } : { title: 'Transaction updated' });
     } else if (d.kind === 'transfer') {
       const gid = uid();
       const toName = accounts.find((a) => a.id === d.toAccountId)?.name ?? 'account';

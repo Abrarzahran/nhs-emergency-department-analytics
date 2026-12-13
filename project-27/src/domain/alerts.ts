@@ -35,3 +35,20 @@ export function computeAlerts(i: AlertInput, prefs: AlertPrefs, now: string = to
   if (prefs.backup && i.hasData) { const age = i.lastBackupAt ? diffDays(i.lastBackupAt.slice(0, 10), now) : null; if (age === null || age >= prefs.backupEveryDays) out.push({ id: 'backup', category: 'backup', severity: 'warn', title: age === null ? 'No backup has been exported yet' : `Last backup was ${age} days ago`, detail: 'Your data lives only on this device. Export a backup.', to: '/more/settings' }); }
   return out.sort((a, b) => rank[a.severity] - rank[b.severity]);
 }
+
+import type { Connection } from '@/db/types';
+import { consentDaysLeft, freshness } from './bankSync';
+/** Bank sync alerts: reconnect needed, consent about to lapse, data out of date, and items waiting in the review inbox. */
+export function bankAlerts(conns: Connection[], reviewCount: number, nowMs: number): Alert[] {
+  const out: Alert[] = [];
+  for (const c of conns) {
+    if (c.deletedAt || c.status === 'disconnected') continue;
+    if (c.status === 'needs_reauth') out.push({ id: `bank-reauth-${c.id}`, category: 'banking', severity: 'critical', title: `${c.label}: reconnect needed`, detail: c.lastError?.message, to: '/finance/connected' });
+    else if (c.status === 'error' && freshness(c.lastSuccessAt, nowMs) !== 'fresh') out.push({ id: `bank-err-${c.id}`, category: 'banking', severity: 'warn', title: `${c.label}: last sync failed`, detail: c.lastError?.message, to: '/finance/connected' });
+    const left = consentDaysLeft(c.consentExpiresAt, nowMs);
+    if (left !== null && left <= 7) out.push({ id: `bank-consent-${c.id}`, category: 'banking', severity: left <= 0 ? 'critical' : 'warn', title: left <= 0 ? `${c.label}: consent expired` : `${c.label}: consent expires in ${left} day${left === 1 ? '' : 's'}`, to: '/finance/connected' });
+    if (c.status === 'connected' && freshness(c.lastSuccessAt, nowMs) === 'old') out.push({ id: `bank-old-${c.id}`, category: 'banking', severity: 'info', title: `${c.label}: balances are out of date`, detail: 'Open Finance, Connected and refresh.', to: '/finance/connected' });
+  }
+  if (reviewCount > 0) out.push({ id: 'bank-review', category: 'banking', severity: 'info', title: `${reviewCount} item${reviewCount === 1 ? '' : 's'} to review`, detail: 'Uncertain categories, possible transfers or duplicates.', to: '/finance/review' });
+  return out;
+}

@@ -6,7 +6,20 @@ import { useFinanceData } from './data';
 import { avgMonthlyExpenses, flowForMonth, incomeBySource, liquidCash, monthlyFlow, netWorthAt, netWorthHistory, runwayMonths, spendingByCategory, dueItems } from '@/domain/finance';
 import { fmtMoney, fmtPct, sum } from '@/lib/money';
 import { today, monthKey, fmtMonth, fmtMonthLong, relDay, addMonthKey } from '@/lib/dates';
-import { useSetting } from '@/hooks/data';
+import { useRows, useSetting } from '@/hooks/data';
+import { Link } from 'react-router';
+import { freshness } from '@/domain/bankSync';
+import { fmtTime } from '@/lib/dates';
+
+/** One honest line about where bank-sourced figures stand. Absent when nothing is connected. */
+function BankStrip() {
+  const conns = useRows('connections'); const live = (conns ?? []).filter((c) => c.status !== 'disconnected');
+  if (!live.length) return null;
+  const worst = live.map((c) => ({ c, f: freshness(c.lastSuccessAt, Date.now()) })).sort((a, b) => ['never', 'old', 'stale', 'fresh'].indexOf(a.f) - ['never', 'old', 'stale', 'fresh'].indexOf(b.f))[0];
+  const bad = worst.c.status === 'needs_reauth' || worst.c.status === 'error' || worst.f === 'old' || worst.f === 'never';
+  return <Link to="/finance/connected" className={`block rounded-ctl border px-3 py-2 text-[13px] ${bad ? 'border-warn/40 bg-warn-soft text-warn' : 'border-line bg-surface text-ink-2'}`}>
+    {worst.c.status === 'needs_reauth' ? `${worst.c.label}: reconnect needed. Bank figures may be out of date.` : worst.c.lastSuccessAt ? `Bank data last synced ${fmtTime(worst.c.lastSuccessAt)} on ${worst.c.lastSuccessAt.slice(0, 10)}${worst.f === 'old' ? '. Out of date, refresh.' : '.'}` : `${worst.c.label}: not synced yet.`}</Link>;
+}
 
 export default function FinanceOverview() {
   const f = useFinanceData();
@@ -36,6 +49,7 @@ export default function FinanceOverview() {
   const emergencyTarget = m.avgEss ? m.avgEss.value * prefs.emergencyMonths : m.avg ? m.avg.value * prefs.emergencyMonths : null;
   return (
     <div className="space-y-4">
+      <BankStrip />
       <div className="grid gap-4 md:grid-cols-3">
         <Card className="md:col-span-1"><Stat size="lg" label="Net worth" prov="calculated" value={fmtMoney(m.nw.total, { whole: true })} sub={`Cash ${fmtMoney(m.nw.cash + m.nw.savings, { whole: true })} · Debts ${fmtMoney(m.nw.debts, { whole: true })}`} />
           {(m.nw.held > 0) && <p className="text-xs text-ink-3 mt-3">Excludes {fmtMoney(m.nw.held, { whole: true })} held for others.</p>}</Card>

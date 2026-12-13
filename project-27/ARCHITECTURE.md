@@ -40,3 +40,25 @@ These are indicative and unverified for your account. Nothing is enabled without
 
 ## Known limitations
 No multi-device sync, no push, no HealthKit, ICS recurrence not expanded, Safari may evict data of non-installed sites, tax rates are placeholders.
+
+
+## Security model (added with the vault)
+
+**Threat model.** Protects data at rest against someone who obtains a copy of the browser storage (a lost or stolen phone, a backup, a disk image) without the password, recovery key or passkey. It does not protect against malware or an attacker using the unlocked app, a compromised device, or a weak password guessed offline.
+
+**Keys.** A random 256-bit data key (DEK) encrypts the database. It is stored only wrapped (AES-256-GCM) by: a password key (PBKDF2-SHA256, 600,000 iterations), a recovery key (192 random bits, HKDF), and optionally a passkey (WebAuthn PRF output, HKDF). Wrapped keys and non-secret parameters live in localStorage (`p27-vault`). The DEK exists only in page memory while unlocked and is zeroed on lock. A reload locks the app. No custom primitives: WebCrypto for key derivation and wrapping, `@noble/ciphers` AES-GCM for the database layer (synchronous, because IndexedDB transactions cannot span async WebCrypto calls).
+
+**Database.** A Dexie DBCore middleware (`src/db/encryption.ts`, below the hooks) encrypts each row into one AES-GCM blob bound to `table:id`, so moving ciphertext between records fails authentication. Primary keys and indexed fields stay plaintext because IndexedDB must query them: record ids, dates, account ids, kinds, stages, import hashes and bank transaction ids. Amounts, descriptions, names, notes, reflections, contacts, settings, the audit log and safety copies are inside the ciphertext. Once the vault exists, a stored row without ciphertext is rejected.
+
+**Locking.** Manual lock button, inactivity (min 15 s) and background timeout, default 60 s, configurable, or immediately on leaving. A privacy cover is rendered synchronously when the page is hidden so the app-switcher snapshot is blank (**unverified on a real iPhone**). Failed unlocks back off after 5 attempts (30 s doubling to 1 h). This delay is stored locally, so it does not stop an attacker who copies the data and guesses offline. Password length (12+) is the real defence.
+
+**Passkeys.** WebAuthn passkeys with the PRF extension, used only if the authenticator supports PRF, because only PRF yields a secret that can wrap the key. Without it a passkey cannot protect local data, so it is refused and not stored. There is no server, so no assertion is verified. The protection is that the authenticator releases the PRF secret only after user verification. This is **not** native iOS Face ID. Whether an iOS Home Screen web app exposes PRF is unknown and needs a physical iPhone.
+
+**Backups.** Encrypted export (AES-256-GCM, PBKDF2 600k, own passphrase) is the default. Unencrypted export needs confirmation. The sync API key is never exported.
+
+**Lost or stolen phone.** Data is ciphertext without the secrets. Lock timeout and the phone's passcode are the first barrier. If the password is weak, offline guessing is possible. Consider changing banking tokens: revoke the Starling token in its portal and rotate `SYNC_API_KEY`. Restore from an encrypted backup on a new device. With no password, no recovery key and no backup, the data is gone. That is by design.
+
+**Not done / limits.** No remote wipe. No server-side copy. Secrets in a JS heap cannot be reliably scrubbed. The plaintext metadata above is visible. `npm audit` still reports 4 moderate dev-tool advisories. The repo is public: deploy from a private copy.
+
+## Banking layer
+See `docs/BANKING.md`. Modules: `src/banking/` (types, client, sync, Starling connector and handler, auto-sync), `src/domain/bankSync.ts` (pure planner), `src/domain/rules.ts` (rules and learning), `src/domain/review.ts` (review inbox), `src/domain/recurring.ts` (recurring detection), `functions/api/banking/` (backend). Schema v2 adds `connections`, `syncLogs`, `txns.externalId` and optional account and transaction fields, with no data migration. v1 backups still restore.

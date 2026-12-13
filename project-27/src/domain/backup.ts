@@ -2,12 +2,14 @@ import { db, RECORD_TABLES, SCHEMA_VERSION, setSetting, suspendHooks, type Recor
 import { nowIso, uid } from '@/lib/dates';
 
 export const BACKUP_FORMAT = 'project27-backup';
+/** Settings that hold secrets (such as the sync API key). They are never exported and are kept across a restore. */
+export const SECRET_SETTINGS = ['banking'] as const;
 export interface BackupFile { format: typeof BACKUP_FORMAT; schemaVersion: number; exportedAt: string; tables: Record<string, any[]>; settings: { key: string; value: unknown }[] }
 
 export async function buildBackup(): Promise<BackupFile> {
   const tables: Record<string, any[]> = {};
   for (const t of RECORD_TABLES) tables[t] = await (db as any)[t].toArray();
-  const settings = (await db.settings.toArray()).map(({ key, value }) => ({ key, value }));
+  const settings = (await db.settings.toArray()).filter((s) => !(SECRET_SETTINGS as readonly string[]).includes(s.key)).map(({ key, value }) => ({ key, value }));
   return { format: BACKUP_FORMAT, schemaVersion: SCHEMA_VERSION, exportedAt: nowIso(), tables, settings };
 }
 
@@ -47,8 +49,10 @@ export async function restoreBackup(file: BackupFile): Promise<void> {
   const tables = RECORD_TABLES.map((t) => (db as any)[t]);
   await suspendHooks(() => db.transaction('rw', [...tables, db.settings], async () => {
     for (const t of RECORD_TABLES) { await (db as any)[t].clear(); const rows = file.tables[t]; if (rows?.length) await (db as any)[t].bulkPut(rows); }
+    const kept = (await db.settings.toArray()).filter((s) => (SECRET_SETTINGS as readonly string[]).includes(s.key));
     await db.settings.clear();
-    for (const s of file.settings ?? []) await db.settings.put({ key: s.key, value: s.value, updatedAt: nowIso() });
+    for (const s of kept) await db.settings.put(s);
+    for (const s of file.settings ?? []) if (!(SECRET_SETTINGS as readonly string[]).includes(s.key)) await db.settings.put({ key: s.key, value: s.value, updatedAt: nowIso() });
   }));
 }
 export const markBackedUp = () => setSetting('backup', { lastBackupAt: nowIso() });

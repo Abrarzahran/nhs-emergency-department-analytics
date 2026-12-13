@@ -8,12 +8,13 @@ const QuickAdd = lazy(() => import('./QuickAdd').then((m) => ({ default: m.Quick
 import { CardSkeleton } from '@/ui/primitives';
 import { Logo } from './Logo';
 import { lock } from '@/security/vault';
+import { useAutoSync } from '@/banking/useAutoSync';
 
 export function AppShell() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false); const [addUsed, setAddUsed] = useState(false);
   useEffect(() => { if (addOpen) setAddUsed(true); }, [addOpen]);
-  const loc = useLocation();
+  const loc = useLocation(); useAutoSync();
 
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
   useEffect(() => {

@@ -23,3 +23,9 @@ See `PROGRESS.md` for the verified status of each area.
 - No push notifications. Alerts show in-app only.
 - No HealthKit. Workouts and sleep are manual or via Shortcuts deep link.
 - UK tax figures in the hiring model are editable placeholders and must be checked against HMRC.
+
+
+## Security and banking addendum
+Done: vault, encryption at rest, auto-lock, passkeys (PRF only), encrypted backups, Starling connector and backend, sync engine, Connected accounts, review inbox, recurring detection, bank alerts.
+Needs you: Cloudflare Pages project and secrets, a Starling token, first live sync, Santander provider decision and any cost approval, iPhone testing.
+Next: live Starling verification and field fixes, Santander connector once a provider is chosen, consent renewal flow, Supabase sync (Phase 2) with RLS only if you want cross-device.

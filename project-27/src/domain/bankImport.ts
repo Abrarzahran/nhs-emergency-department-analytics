@@ -88,8 +88,8 @@ export function shortHash(s: string): string {
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(36);
 }
-export function applyRules(description: string, rules: { pattern: string; categoryId: string }[]): string | null {
+export function applyRules(description: string, rules: { pattern: string; categoryId: string; disabled?: boolean }[]): string | null {
   const d = description.toLowerCase();
-  for (const r of rules) if (r.pattern && d.includes(r.pattern.toLowerCase())) return r.categoryId;
+  for (const r of rules) if (r.pattern && r.categoryId && !r.disabled && d.includes(r.pattern.toLowerCase())) return r.categoryId;
   return null;
 }

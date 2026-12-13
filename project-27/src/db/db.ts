@@ -3,7 +3,7 @@ import type * as T from './types';
 import { nowIso, uid } from '@/lib/dates';
 import { installEncryption } from './encryption';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** Tables that hold user records (exported/restored). Everything has a string `id`. */
 export const RECORD_TABLES = [
@@ -15,6 +15,7 @@ export const RECORD_TABLES = [
   'goals', 'tasks', 'checkins', 'actionLogs', 'weekPlans', 'weeklyReviews', 'periodReviews',
   'reflections', 'decisions',
   'events', 'timeEntries',
+  'connections', 'syncLogs',
   'workouts', 'sleepLogs', 'prayerLogs', 'importantDates',
 ] as const;
 export type RecordTable = (typeof RECORD_TABLES)[number];
@@ -33,6 +34,7 @@ class P27DB extends Dexie {
   weekPlans!: Table<T.WeekPlan, string>; weeklyReviews!: Table<T.WeeklyReview, string>; periodReviews!: Table<T.PeriodReview, string>;
   reflections!: Table<T.Reflection, string>; decisions!: Table<T.Decision, string>;
   events!: Table<T.CalEvent, string>; timeEntries!: Table<T.TimeEntry, string>;
+  connections!: Table<T.Connection, string>; syncLogs!: Table<T.SyncLog, string>;
   workouts!: Table<T.Workout, string>; sleepLogs!: Table<T.SleepLog, string>; prayerLogs!: Table<T.PrayerLog, string>; importantDates!: Table<T.ImportantDate, string>;
   settings!: Table<T.SettingRow, string>; auditLog!: Table<T.AuditEntry, number>; safetyBackups!: Table<T.SafetyBackup, string>; alertStates!: Table<T.AlertState, string>;
 
@@ -52,6 +54,11 @@ class P27DB extends Dexie {
       events: 'id, startDate, uid', timeEntries: 'id, date',
       workouts: 'id, date', sleepLogs: 'id, date', prayerLogs: 'id, date', importantDates: 'id',
       settings: 'key', auditLog: '++id, at, table', safetyBackups: 'id, createdAt', alertStates: 'id',
+    });
+    // v2: bank connections. New optional fields need no data migration. Existing accounts and transactions are untouched.
+    this.version(2).stores({
+      accounts: 'id, ownership, connectionId', txns: 'id, accountId, date, importHash, transferGroupId, externalId',
+      connections: 'id, provider', syncLogs: 'id, connectionId, startedAt',
     });
   }
 }
