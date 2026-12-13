@@ -6,3 +6,6 @@
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
 /sw.js
   Cache-Control: no-cache
+/api/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex

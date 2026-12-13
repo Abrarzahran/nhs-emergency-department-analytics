@@ -1,12 +1,13 @@
 import { lazy, useEffect, useState, Suspense } from 'react';
 import { NavLink, Outlet, useLocation, Link } from 'react-router';
-import { Plus, Search } from 'lucide-react';
+import { Lock, Plus, Search } from 'lucide-react';
 import { cx } from '@/lib/cx';
 import { MORE_NAV, PRIMARY_NAV, SIDEBAR_GROUPS } from './nav';
 import { SearchSheet } from './Search';
 const QuickAdd = lazy(() => import('./QuickAdd').then((m) => ({ default: m.QuickAdd })));
 import { CardSkeleton } from '@/ui/primitives';
 import { Logo } from './Logo';
+import { lock } from '@/security/vault';
 
 export function AppShell() {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -60,7 +61,8 @@ export function AppShell() {
               <Search className="size-4" /><span className="flex-1 text-left">Search everything</span><kbd className="text-[11px] border border-line rounded px-1.5 py-0.5">⌘K</kbd>
             </button>
             <div className="flex-1 md:hidden" />
-            <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search" className="md:hidden grid place-items-center size-11 -mr-2 text-ink-2"><Search className="size-5" /></button>
+            <button type="button" onClick={() => setSearchOpen(true)} aria-label="Search" className="md:hidden grid place-items-center size-11 text-ink-2"><Search className="size-5" /></button>
+            <button type="button" onClick={() => lock('Locked')} aria-label="Lock" className="grid place-items-center size-11 md:size-10 -mr-2 md:mr-0 text-ink-2 hover:text-ink"><Lock className="size-5 md:size-[18px]" /></button>
             <button type="button" onClick={() => setAddOpen(true)} className="hidden md:inline-flex items-center gap-1.5 h-10 px-4 rounded-ctl bg-accent text-accent-ink text-sm font-semibold hover:bg-accent-strong transition-colors"><Plus className="size-4" strokeWidth={2.5} />Quick add</button>
           </div>
         </header>

@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type * as T from './types';
 import { nowIso, uid } from '@/lib/dates';
+import { installEncryption } from './encryption';
 
 export const SCHEMA_VERSION = 1;
 
@@ -56,6 +57,7 @@ class P27DB extends Dexie {
 }
 
 export const db = new P27DB();
+installEncryption(db);
 
 // ───────────── Hooks: timestamps + audit log ─────────────
 let hooksSuspended = false;

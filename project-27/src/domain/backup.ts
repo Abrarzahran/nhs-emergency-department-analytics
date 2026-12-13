@@ -67,3 +67,18 @@ export function toCsv(rows: Record<string, any>[]): string {
   return [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\r\n');
 }
 export type { RecordTable };
+
+// ───────────── Encrypted backups ─────────────
+import { decryptWithPassword, encryptWithPassword, type PasswordBox } from '@/security/crypto';
+export const ENCRYPTED_BACKUP_FORMAT = 'project27-backup-encrypted';
+export interface EncryptedBackupFile { format: typeof ENCRYPTED_BACKUP_FORMAT; v: 1; schemaVersion: number; exportedAt: string; box: PasswordBox }
+export const isEncryptedBackup = (raw: unknown): raw is EncryptedBackupFile => !!raw && typeof raw === 'object' && (raw as any).format === ENCRYPTED_BACKUP_FORMAT && !!(raw as any).box;
+
+/** AES-256-GCM with a key derived from a passphrase (PBKDF2-SHA256, 600k iterations). The passphrase is never stored. */
+export async function buildEncryptedBackup(passphrase: string, iterations?: number): Promise<EncryptedBackupFile> {
+  const b = await buildBackup();
+  return { format: ENCRYPTED_BACKUP_FORMAT, v: 1, schemaVersion: b.schemaVersion, exportedAt: b.exportedAt, box: await encryptWithPassword(passphrase, JSON.stringify(b), iterations) };
+}
+export async function decryptBackupFile(file: EncryptedBackupFile, passphrase: string): Promise<unknown> {
+  return JSON.parse(await decryptWithPassword(passphrase, file.box));
+}

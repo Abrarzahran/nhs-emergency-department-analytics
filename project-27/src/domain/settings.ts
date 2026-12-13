@@ -66,8 +66,6 @@ export const TIME_LABELS: Record<TimeCategory, string> = {
 export interface BusinessPrefs { name: string; invoicePrefix: string; quotePrefix: string; paymentTerms: number; paymentDetails: string; address: string; contact: string; weeklyHoursCapacity: number; maskCustomers: boolean }
 export const DEFAULT_BUSINESS: BusinessPrefs = { name: 'EXTERMA Pest Management', invoicePrefix: 'EXT-', quotePrefix: 'Q-', paymentTerms: 14, paymentDetails: '', address: 'London, UK', contact: '', weeklyHoursCapacity: 25, maskCustomers: false };
 
-export interface LockPrefs { enabled: boolean; salt: string; hash: string; autoLockMinutes: number }
-export const DEFAULT_LOCK: LockPrefs = { enabled: false, salt: '', hash: '', autoLockMinutes: 5 };
 
 export interface BackupMeta { lastBackupAt: string | null }
 
@@ -83,7 +81,6 @@ export const SETTING_DEFAULTS = {
   wellbeing: DEFAULT_WELLBEING,
   timeTargets: DEFAULT_TIME_TARGETS,
   business: DEFAULT_BUSINESS,
-  lock: DEFAULT_LOCK,
   backup: { lastBackupAt: null } as BackupMeta,
   comparisonFactors: null as null | { id: string; label: string; weight: number }[],
 };

@@ -4,7 +4,7 @@ import { AppShell } from '@/layout/AppShell';
 import { OverlayProvider } from '@/ui/overlay';
 import { CardSkeleton } from '@/ui/primitives';
 import { ErrorBoundary } from '@/app/ErrorBoundary';
-import { LockGate } from '@/app/LockScreen';
+import { VaultGate } from '@/app/VaultGate';
 import { UpdatePrompt } from '@/app/UpdatePrompt';
 import { useSetting } from '@/hooks/data';
 import { applyTheme } from '@/lib/theme';
@@ -50,5 +50,5 @@ function Gate() {
   );
 }
 export default function App() {
-  return (<ErrorBoundary><BrowserRouter><OverlayProvider><LockGate><Gate /></LockGate><UpdatePrompt /></OverlayProvider></BrowserRouter></ErrorBoundary>);
+  return (<ErrorBoundary><BrowserRouter><OverlayProvider><VaultGate><Gate /></VaultGate><UpdatePrompt /></OverlayProvider></BrowserRouter></ErrorBoundary>);
 }

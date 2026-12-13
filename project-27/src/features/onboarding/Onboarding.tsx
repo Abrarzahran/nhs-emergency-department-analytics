@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { restoreBackup, validateBackup } from '@/domain/backup';
+import { isEncryptedBackup, restoreBackup, validateBackup, type EncryptedBackupFile } from '@/domain/backup';
+import { DecryptBackupSheet } from '@/features/settings/BackupPassphrase';
 import { useSetting } from '@/hooks/data';
 import { Button, Card } from '@/ui/primitives';
 import { Field, Input, Toggle, DateInput } from '@/ui/forms';
@@ -14,8 +15,9 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
   const [existing] = useSetting('profile'); // prefilled when a backup was restored before first run
   const [name, setName] = useState(existing.name); const [dob, setDob] = useState(existing.birthDate); const [obj, setObj] = useState(existing.objectiveDate); const [starter, setStarter] = useState(true); const [err, setErr] = useState('');
   useEffect(() => { setName(existing.name); setDob(existing.birthDate); setObj(existing.objectiveDate); }, [existing.name, existing.birthDate, existing.objectiveDate]);
-  const fileRef = useRef<HTMLInputElement>(null);
-  async function restore(f: File) { try { const c = validateBackup(JSON.parse(await f.text())); if (!c.ok || !c.file) return setErr(c.errors[0] ?? 'Invalid backup.'); await restoreBackup(c.file); setErr(''); } catch { setErr('This file is not valid JSON.'); } }
+  const fileRef = useRef<HTMLInputElement>(null); const [encFile, setEncFile] = useState<EncryptedBackupFile | null>(null);
+  async function apply(c: ReturnType<typeof validateBackup>) { if (!c.ok || !c.file) return setErr(c.errors[0] ?? 'Invalid backup.'); await restoreBackup(c.file); setErr(''); }
+  async function restore(f: File) { try { const raw = JSON.parse(await f.text()); if (isEncryptedBackup(raw)) return setEncFile(raw); await apply(validateBackup(raw)); } catch { setErr('This file is not valid JSON.'); } }
   const suggested = dob && isValidDateKey(dob) ? nextBirthday(dob, ageOn(dob, today()) + 6) : '';
   async function go() {
     if (dob && !isValidDateKey(dob)) return setErr('Enter a valid date of birth.');
@@ -39,5 +41,6 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
       <Button variant="primary" size="lg" full onClick={go}>Start</Button>
       <Button full variant="ghost" onClick={() => fileRef.current?.click()}>Restore from a backup file instead</Button>
       <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Choose backup file" onChange={(e) => { const f = e.target.files?.[0]; if (f) restore(f); e.target.value = ''; }} />
+      <DecryptBackupSheet file={encFile} onClose={() => setEncFile(null)} onChecked={(c) => { setEncFile(null); void apply(c); }} />
     </div></Card></div>);
 }

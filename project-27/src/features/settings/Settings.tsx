@@ -6,9 +6,10 @@ import { Field, Input, MoneyInput, NumberInput, Select, Toggle } from '@/ui/form
 import { Sheet, useConfirm, useToast } from '@/ui/overlay';
 import { useRows, useSetting } from '@/hooks/data';
 import { db, RECORD_TABLES, create, patch, remove, restoreRecord, purge, alive, type RecordTable } from '@/db/db';
-import { buildBackup, markBackedUp, restoreBackup, restoreFromSafety, toCsv, validateBackup, type BackupCheck } from '@/domain/backup';
+import { buildBackup, buildEncryptedBackup, isEncryptedBackup, type EncryptedBackupFile, markBackedUp, restoreBackup, restoreFromSafety, toCsv, validateBackup, type BackupCheck } from '@/domain/backup';
 import { WIDGET_DEFS, DEFAULT_WEEKLY_TARGETS, TIME_LABELS, type WeeklyTarget, type TimeTargets } from '@/domain/settings';
-import { newSalt, hashPasscode, verifyPasscode } from '@/lib/lock';
+import { Security } from './Security';
+import { DecryptBackupSheet, EncryptExportSheet } from './BackupPassphrase';
 import { fmtDate, fmtDayShort, today } from '@/lib/dates';
 import { applyTheme } from '@/lib/theme';
 import type { TimeCategory } from '@/db/types';
@@ -80,20 +81,21 @@ function Categories() {
 
 function DataTab() {
   const [backup] = useSetting('backup'); const toast = useToast(); const confirm = useConfirm(); const fileRef = useRef<HTMLInputElement>(null);
-  const [check, setCheck] = useState<BackupCheck | null>(null); const [trashOpen, setTrashOpen] = useState(false);
-  const safeties = useLiveQuery(() => db.safetyBackups.orderBy('createdAt').reverse().toArray(), []);
+  const [check, setCheck] = useState<BackupCheck | null>(null); const [trashOpen, setTrashOpen] = useState(false); const [encFile, setEncFile] = useState<EncryptedBackupFile | null>(null); const [exportOpen, setExportOpen] = useState(false);
+  const safeties = useLiveQuery(() => db.safetyBackups.orderBy('createdAt').toArray().then((r) => r.reverse()), []);
   const [storage, setStorage] = useState<{ persisted: boolean | null; usage: number | null; quota: number | null }>({ persisted: null, usage: null, quota: null });
   useEffect(() => { (async () => { const s = navigator.storage; if (!s) return; const est = s.estimate ? await s.estimate() : null; setStorage({ persisted: s.persisted ? await s.persisted() : null, usage: est?.usage ?? null, quota: est?.quota ?? null }); })(); }, []);
   const download = (name: string, text: string, type: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
-  async function exportJson() { const b = await buildBackup(); download(`project27-backup-${today()}.json`, JSON.stringify(b), 'application/json'); await markBackedUp(); toast({ title: 'Backup downloaded', tone: 'good' }); }
+  async function exportEncrypted(pass: string) { const b = await buildEncryptedBackup(pass); download(`project27-backup-${today()}.p27enc.json`, JSON.stringify(b), 'application/json'); await markBackedUp(); toast({ title: 'Encrypted backup downloaded', tone: 'good' }); }
+  async function exportJson() { if (!(await confirm({ title: 'Export without encryption?', body: 'The file will contain all your financial, business and personal data in readable form. Prefer the encrypted export unless you need to open it in another tool.', confirmLabel: 'Export unencrypted', danger: true }))) return; const b = await buildBackup(); download(`project27-backup-${today()}.json`, JSON.stringify(b), 'application/json'); await markBackedUp(); toast({ title: 'Backup downloaded', tone: 'good' }); }
   async function exportCsv() { const out: string[] = []; for (const t of ['txns', 'accounts', 'jobs', 'bizExpenses', 'applications', 'contacts'] as RecordTable[]) { const rows = alive(await (db as any)[t].toArray()); if (rows.length) out.push(`# ${t}\r\n${toCsv(rows)}`); } download(`project27-export-${today()}.csv.txt`, out.join('\r\n\r\n') || 'No data', 'text/plain'); }
-  async function onFile(f: File) { try { setCheck(validateBackup(JSON.parse(await f.text()))); } catch { setCheck({ ok: false, errors: ['This file is not valid JSON.'], warnings: [], counts: {} }); } }
+  async function onFile(f: File) { try { const raw = JSON.parse(await f.text()); if (isEncryptedBackup(raw)) return setEncFile(raw); setCheck(validateBackup(raw)); } catch { setCheck({ ok: false, errors: ['This file is not valid JSON.'], warnings: [], counts: {} }); } }
   async function persist() { const ok = await navigator.storage?.persist?.(); setStorage((s) => ({ ...s, persisted: !!ok })); toast({ title: ok ? 'Storage will be kept' : 'The browser declined. Install to Home Screen and try again.', tone: ok ? 'good' : 'info' }); }
   const mb = (n: number | null) => (n === null ? 'unknown' : `${(n / 1048576).toFixed(1)} MB`);
   return (<div className="space-y-4">
     <Card><CardHeader title="Backup" sub={backup.lastBackupAt ? `Last exported ${fmtDate(backup.lastBackupAt.slice(0, 10))}` : 'Never exported'} />
-      <p className="text-[13px] text-ink-2 mb-3">Your data exists only in this browser. Clearing site data or losing the phone loses it. Export regularly and keep the file somewhere private. The file contains all your financial and personal data, unencrypted.</p>
-      <div className="flex flex-wrap gap-2"><Button variant="primary" icon={<Download className="size-4" />} onClick={exportJson}>Export JSON backup</Button><Button icon={<Download className="size-4" />} onClick={exportCsv}>Export key tables as CSV</Button><Button icon={<Upload className="size-4" />} onClick={() => fileRef.current?.click()}>Restore from file</Button></div>
+      <p className="text-[13px] text-ink-2 mb-3">Your data exists only in this browser. Clearing site data or losing the phone loses it. Export regularly and keep the file somewhere private. Prefer the encrypted export. The unencrypted file contains all your financial and personal data in readable form.</p>
+      <div className="flex flex-wrap gap-2"><Button variant="primary" icon={<Download className="size-4" />} onClick={() => setExportOpen(true)}>Export encrypted backup</Button><Button icon={<Download className="size-4" />} onClick={exportJson}>Export unencrypted JSON</Button><Button icon={<Download className="size-4" />} onClick={exportCsv}>Export key tables as CSV (unencrypted)</Button><Button icon={<Upload className="size-4" />} onClick={() => fileRef.current?.click()}>Restore from file</Button></div>
       <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Choose backup file" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} /></Card>
     <Card><CardHeader title="Storage" /><dl className="text-sm space-y-1.5"><div className="flex justify-between"><dt className="text-ink-3">Persistent storage</dt><dd>{storage.persisted === null ? 'Unsupported' : storage.persisted ? 'Granted' : 'Not granted'}</dd></div><div className="flex justify-between"><dt className="text-ink-3">Used</dt><dd className="num">{mb(storage.usage)} of {mb(storage.quota)}</dd></div></dl>{storage.persisted === false && <Button className="mt-3" onClick={persist}>Request persistent storage</Button>}<p className="text-xs text-ink-3 mt-3">On iPhone, installing to the Home Screen gives the most durable storage. Safari can still clear data for sites unused for a long time when not installed.</p></Card>
     <Card><CardHeader title="Safety copies" sub="Taken automatically before a restore. The last 3 are kept on this device." />{!safeties?.length ? <p className="text-[13px] text-ink-3">None yet.</p> : <div className="divide-y divide-line">{safeties.map((s) => <ListRow key={s.id} title={s.reason} sub={fmtDate(s.createdAt.slice(0, 10))} right={<Button size="sm" onClick={async () => { if (await confirm({ title: 'Restore this safety copy?', body: 'Current data is replaced. A new safety copy is taken first.', confirmLabel: 'Restore', danger: true })) { await restoreFromSafety(s.id); toast({ title: 'Restored', tone: 'good' }); } }}>Restore</Button>} />)}</div>}</Card>
@@ -102,6 +104,8 @@ function DataTab() {
     <Sheet open={check !== null} onClose={() => setCheck(null)} title="Restore backup" footer={<><Button onClick={() => setCheck(null)}>Cancel</Button><Button variant="danger" disabled={!check?.ok} onClick={async () => { await restoreBackup(check!.file!); setCheck(null); toast({ title: 'Backup restored', tone: 'good' }); setTimeout(() => location.assign('/'), 600); }}>Replace my data</Button></>}>
       {check && <div className="space-y-3 text-sm">{check.errors.map((e) => <p key={e} className="text-danger">{e}</p>)}{check.warnings.map((e) => <p key={e} className="text-warn">{e}</p>)}{check.ok && <><p>This replaces <b>all</b> current data with the file. A safety copy is taken first.</p><ul className="num text-ink-2 grid grid-cols-2 gap-x-4">{Object.entries(check.counts).filter(([, n]) => n > 0).map(([k, n]) => <li key={k} className="flex justify-between"><span>{k}</span><span>{n}</span></li>)}</ul></>}</div>}</Sheet>
     <TrashSheet open={trashOpen} onClose={() => setTrashOpen(false)} />
+    <EncryptExportSheet open={exportOpen} onClose={() => setExportOpen(false)} onExport={exportEncrypted} />
+    <DecryptBackupSheet file={encFile} onClose={() => setEncFile(null)} onChecked={(c) => { setEncFile(null); setCheck(c); }} />
   </div>);
 }
 
@@ -120,15 +124,3 @@ function DangerZone() {
       <p className="text-sm mb-3">This removes every record, setting and safety copy from this device. It cannot be undone. Type <b>ERASE</b> to continue.</p><Input aria-label="Type ERASE" value={typed} onChange={(e) => setTyped(e.target.value)} /></Sheet></Card>);
 }
 
-function Security() {
-  const [lock, setLock] = useSetting('lock'); const toast = useToast(); const [p1, setP1] = useState(''); const [p2, setP2] = useState(''); const [err, setErr] = useState('');
-  async function enable() { if (p1.length < 4) return setErr('Use at least 4 characters.'); if (p1 !== p2) return setErr('The passcodes do not match.'); const salt = newSalt(); await setLock({ ...lock, enabled: true, salt, hash: await hashPasscode(p1, salt) }); setP1(''); setP2(''); setErr(''); toast({ title: 'Screen lock enabled', tone: 'good' }); }
-  async function disable() { const cur = prompt('Enter your current passcode to turn the lock off'); if (cur === null) return; if (await verifyPasscode(cur, lock.salt, lock.hash)) { await setLock({ ...lock, enabled: false, salt: '', hash: '' }); toast({ title: 'Screen lock disabled' }); } else toast({ title: 'Wrong passcode', tone: 'bad' }); }
-  return (<div className="space-y-4">
-    <Card><CardHeader title="Screen lock" action={<Badge tone={lock.enabled ? 'accent' : 'neutral'}>{lock.enabled ? 'On' : 'Off'}</Badge>} />
-      <p className="text-[13px] text-ink-2 mb-4">Hides the app behind a passcode on this device. <b>This is not encryption.</b> Anyone with technical access to the browser's storage could still read the data. Use your phone's own passcode and Face ID for real protection.</p>
-      {lock.enabled ? <div className="space-y-4"><Field label="Lock after inactivity (minutes)"><NumberInput min={0} max={120} value={lock.autoLockMinutes} onChange={(v) => setLock({ ...lock, autoLockMinutes: v ?? 5 })} /></Field><Button variant="danger" onClick={disable}>Turn off screen lock</Button></div>
-        : <div className="space-y-4"><Field label="New passcode"><Input type="password" autoComplete="new-password" value={p1} onChange={(e) => setP1(e.target.value)} /></Field><Field label="Repeat passcode" error={err}><Input type="password" autoComplete="new-password" value={p2} onChange={(e) => setP2(e.target.value)} /></Field><Button variant="primary" onClick={enable}>Enable screen lock</Button><p className="text-xs text-ink-3">If you forget it, restore from a backup in a fresh browser profile. There is no recovery.</p></div>}</Card>
-    <Card><CardHeader title="Privacy" /><ul className="text-[13px] text-ink-2 space-y-2 list-disc pl-4"><li>All data is stored in this browser's IndexedDB. Nothing is sent to any server in Phase 1.</li><li>No analytics, trackers, adverts or third-party scripts.</li><li>Fonts are bundled with the app, not loaded from a font service.</li><li>Personal reflections and decisions are excluded from search and from any future AI feature.</li></ul></Card>
-  </div>);
-}
