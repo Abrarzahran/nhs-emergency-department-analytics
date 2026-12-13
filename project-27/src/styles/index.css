@@ -1,0 +1,135 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+/* ───────────── Design tokens ─────────────
+   One source of truth. Components use the semantic Tailwind names below (bg-surface, text-ink-2, ...). */
+:root, .dark {
+  --bg: #0a0b0c;
+  --surface: #111315;
+  --surface-2: #171a1d;
+  --surface-3: #1e2226;
+  --line: #23282d;
+  --line-strong: #323940;
+  --ink: #e9ecec;
+  --ink-2: #aab1b6;
+  --ink-3: #7e878d;
+  --accent: #34d399;
+  --accent-strong: #10b981;
+  --accent-ink: #04130d;
+  --accent-soft: rgb(52 211 153 / 0.12);
+  --warn: #dcae55;
+  --warn-soft: rgb(220 174 85 / 0.12);
+  --danger: #ec7068;
+  --danger-soft: rgb(236 112 104 / 0.12);
+  --info: #86a4cf;
+  --info-soft: rgb(134 164 207 / 0.12);
+  --violet: #a597d6;
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --overlay: rgb(0 0 0 / 0.6);
+  --c1:#338ced; --c2:#e76624; --c3:#00a888; --c4:#d28e05; --c5:#e24d8b; --c6:#9887ef; --c-pos:var(--accent); --c-neg:#eb6263;
+  color-scheme: dark;
+}
+.light {
+  --bg: #f5f6f5;
+  --surface: #ffffff;
+  --surface-2: #f0f2f1;
+  --surface-3: #e6e9e8;
+  --line: #dfe3e1;
+  --line-strong: #c7cecb;
+  --ink: #0e1311;
+  --ink-2: #3f4a46;
+  --ink-3: #66726d;
+  --accent: #0b7f58;
+  --accent-strong: #096a49;
+  --accent-ink: #ffffff;
+  --accent-soft: rgb(11 127 88 / 0.1);
+  --warn: #8f6208;
+  --warn-soft: rgb(143 98 8 / 0.1);
+  --danger: #b4342c;
+  --danger-soft: rgb(180 52 44 / 0.09);
+  --info: #3f6397;
+  --info-soft: rgb(63 99 151 / 0.1);
+  --violet: #6b5bb0;
+  --shadow: 0 1px 2px rgb(16 24 20 / 0.06), 0 8px 24px -14px rgb(16 24 20 / 0.18);
+  --overlay: rgb(10 14 12 / 0.45);
+  --c1:#257de0; --c2:#f47230; --c3:#00b894; --c4:#f2a600; --c5:#ee7fac; --c6:#6a4ce2; --c-pos:var(--accent); --c-neg:#ec4647;
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-violet: var(--violet);
+  --radius-card: 16px;
+  --radius-ctl: 11px;
+  --shadow-card: var(--shadow);
+  --text-2xs: 0.6875rem;
+}
+
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink);
+  font-family: var(--font-sans); font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  overflow-x: hidden; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent;
+}
+#root { min-height: 100dvh; }
+* { box-sizing: border-box; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum', 'zero'; }
+.label { font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+::selection { background: var(--accent-soft); }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+input, select, textarea { font: inherit; }
+/* iOS zooms inputs below 16px: keep form controls at 16px on small screens */
+@media (max-width: 767px) { input, select, textarea { font-size: 16px !important; } }
+.safe-top { padding-top: env(safe-area-inset-top); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.scroll-x { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.scroll-x::-webkit-scrollbar { display: none; }
+
+/* subtle motion, honouring reduced-motion */
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+.anim-rise { animation: rise 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.anim-sheet { animation: sheet 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.anim-fade { animation: fade 0.18s ease both; }
+.skeleton { position: relative; overflow: hidden; background: var(--surface-2); border-radius: 10px; }
+.skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.05), transparent); animation: shimmer 1.4s infinite; }
+.light .skeleton::after { background: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.05), transparent); }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; } }
+
+/* recharts: tone down defaults */
+.recharts-cartesian-grid line { stroke: var(--line); }
+.recharts-text { fill: var(--ink-3); font-size: 11px; }
+.recharts-tooltip-cursor { fill: var(--surface-3); opacity: 0.4; }
+.recharts-wrapper:focus, .recharts-surface:focus { outline: none; }
+
+/* documents: print only the document sheet */
+@media print {
+  body { background: #fff !important; color: #000 !important; }
+  .no-print { display: none !important; }
+  .print-sheet { box-shadow: none !important; border: none !important; background: #fff !important; color: #000 !important; position: static !important; }
+  .print-sheet * { color: #000 !important; border-color: #ccc !important; }
+}

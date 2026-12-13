@@ -1,0 +1,20 @@
+// Generates an obviously synthetic backup-format file for screenshots and demos. Contains no real data.
+import { writeFileSync, mkdirSync } from 'node:fs';
+let n = 0; const id = () => `demo-${String(++n).padStart(4, '0')}`; const ts = '2026-12-01T09:00:00.000Z';
+const base = (o) => ({ id: id(), createdAt: ts, updatedAt: ts, ...o });
+const tables = {}; const add = (t, o) => { const r = base(o); (tables[t] ??= []).push(r); return r.id; };
+const cur = add('accounts', { name: 'Demo current', institution: 'Demo Bank', kind: 'current', ownership: 'mine', openingBalance: 245000, openingDate: '2026-09-01' });
+const sav = add('accounts', { name: 'Demo savings', institution: 'Demo Bank', kind: 'savings', ownership: 'mine', openingBalance: 800000, openingDate: '2026-09-01', isEmergencyFund: true });
+const cats = ['Groceries', 'Transport', 'Eating out', 'Subscriptions'].map((name) => add('categories', { name, kind: 'expense' })); const sal = add('categories', { name: 'Salary', kind: 'income' });
+const days = ['2026-10-03', '2026-10-17', '2026-11-04', '2026-11-20', '2026-12-02', '2026-12-09'];
+days.forEach((d, i) => { add('txns', { accountId: cur, date: d, amount: -(2500 + i * 730), description: `Demo purchase ${i + 1}`, kind: 'expense', categoryId: cats[i % 4], source: 'manual' }); add('txns', { accountId: cur, date: d, amount: 150000, description: `Demo income ${i + 1}`, kind: 'income', categoryId: sal, incomeSource: 'Demo employer', source: 'manual' }); });
+const cust = add('customers', { name: 'Demo Customer', source: 'Referral', kind: 'domestic' });
+['2026-11-10', '2026-11-24', '2026-12-05'].forEach((d, i) => add('jobs', { date: d, customerId: cust, treatment: ['Mice', 'Wasps', 'Inspection'][i], status: 'completed', price: 9000 + i * 2500, materialsCost: 1200, travelCost: 600, hours: 2, ownerRequired: true }));
+const m = add('modules', { name: 'Demo Module A', credits: 30, status: 'active' }); add('assessments', { moduleId: m, title: 'Demo coursework', kind: 'coursework', weight: 40, dueDate: '2026-12-18', status: 'in_progress' });
+add('applications', { company: 'Demo Co', role: 'Analyst', stage: 'applied', appliedDate: '2026-12-08', deadline: '2026-12-20', interviews: [], assessmentDates: [], contactIds: [], skills: [], documents: [] });
+add('applications', { company: 'Example Ltd', role: 'Engineer', stage: 'wishlist', deadline: '2026-12-16', interviews: [], assessmentDates: [], contactIds: [], skills: [], documents: [] });
+add('tasks', { title: 'Demo: review budget', status: 'todo', priority: 1, focusDate: '2026-12-13' });
+add('events', { title: 'Demo seminar', kind: 'university', allDay: false, start: '2026-12-14T10:00:00.000Z', end: '2026-12-14T12:00:00.000Z', startDate: '2026-12-14', endDate: '2026-12-14', source: 'manual' });
+const settings = [{ key: 'profile', value: { name: 'Demo User', birthDate: '2000-06-15', objectiveDate: '2031-06-15', onboarded: true, careerFocus: '' } }];
+mkdirSync(process.argv[2] ? new URL('.', 'file://' + process.argv[2]).pathname : 'shots', { recursive: true });
+writeFileSync(process.argv[2] ?? 'shots/synthetic-backup.json', JSON.stringify({ format: 'project27-backup', schemaVersion: 1, exportedAt: ts, tables, settings }));
