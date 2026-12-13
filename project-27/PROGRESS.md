@@ -27,4 +27,4 @@ Home dashboard with configurable widgets; Finance (accounts, transactions, split
 ## Security and Open Banking addendum
 Executed and passing at commit time: typecheck, lint, vitest (unit, including crypto, vault, encrypted DB at rest, banking, review), Playwright (flows, security, banking UI with a mocked backend), production build.
 Not tested: any real iPhone or Safari behaviour (passkey PRF, app-switcher snapshot, install), any live Starling or Santander call, Cloudflare deployment of the function. Starling fixtures are hand-written, not captured.
-Known: one e2e test (`add a job application`) failed once in a parallel full run and passed on every rerun. Cause not identified, probably load timing.
+Known: the e2e suite failed one test in each of two earlier full runs (different tests, both passed on rerun). Cause not proven; likely timing under load with 600k-iteration key derivation. The expect timeout is now 10 s and two later full runs passed 26 of 26.
